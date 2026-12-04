@@ -19,7 +19,8 @@ Use `mop` to run Mopheus operations. If only `mopheus` is installed, replace `mo
 | User Intent | Reference Page |
 | --- | --- |
 | Install/upgrade CLI, login, select profile or workspace, list members, global search | [Setup, Auth & Workspaces](references/setup.md) |
-| Query, create, update, assign, comment on tickets; view projects and repo links | [Tickets, Projects & Repos](references/tickets.md) |
+| Query, create, update, assign, or comment on tickets. View projects and repo links. | [Tickets, Projects & Repos](references/tickets.md) |
+| Mention members, agents, or teams. Link to tickets or assets. | [Mentions and resource links](references/mentions.md) |
 | Diagnose agent task runs, manage agents, teams, skills, and shortcuts | [Agents, Teams & Skills](references/agents.md) |
 | Manage scheduled, webhook, or event-driven jobs and run history | [Jobs & Triggers](references/jobs.md) |
 | Inspect inbox notifications, chat sessions, channels, attachments, or SMTP email | [Messaging, Inbox & Attachments](references/messaging.md) |

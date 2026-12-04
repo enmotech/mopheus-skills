@@ -19,6 +19,8 @@ mop --workspace-id "$workspace_id" ticket list \
   --output json --compact
 ```
 
+For mention syntax and ticket short identifiers, see [Mentions and resource links](mentions.md).
+
 ## Creating & Updating Tickets
 
 Use native `--*-file` or `--*-stdin` flags for multi-line descriptions and comments.
