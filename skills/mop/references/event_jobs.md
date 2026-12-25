@@ -9,11 +9,10 @@ This document provides the complete reference for creating, configuring, and mai
 Event-type jobs trigger automatically in real time whenever workspace domain lifecycle events occur (such as a ticket being created/updated, a comment posted, an agent task failing, or a daemon node disconnecting).
 
 ### Key Parameters:
-- **`--trigger-type event`** (or `--kind event` when adding a trigger)
-- **`--action-type`**: `create_ticket`, `assign_agent`, `send_notification`
+- **`--event-filter`** / **`--event-filter-file`** / **`--event-filter-stdin`**: JSON criteria determining when the event trigger fires (on `mop job create`, attaches an initial event trigger; on `mop job trigger-add --kind event`, attaches an additional event trigger)
+- **`--action-type`**: `assign_agent`, `send_notification` (`create_ticket` is blocked for jobs with event triggers to prevent event-cascade recursion)
 - **`--action-config`**: JSON payload configuring the action (e.g. `{"agentId":"<uuid>"}`)
 - **`--instruction`**: Agent prompt / goal supporting dynamic template placeholders (`{{event.variable}}`)
-- **`--event-filter`** / **`--event-filter-file`** / **`--event-filter-stdin`**: JSON criteria determining when the trigger fires
 
 ---
 
@@ -171,7 +170,6 @@ In `--instruction`, use `{{<event_type>.<variable_name>}}` placeholders to injec
 # 1. Inline JSON filter
 mop job create \
   --name "Bug Ticket Auto-Triage" \
-  --trigger-type event \
   --action-type assign_agent \
   --action-config '{"agentId":"<agent-uuid>"}' \
   --instruction "A new bug ticket #{{ticket.number}} ({{ticket.title}}) was created. Description: {{ticket.description}}. Triage and reproduce." \
@@ -180,13 +178,12 @@ mop job create \
 # 2. Filter from JSON file
 mop job create \
   --name "Task Failure Watchdog" \
-  --trigger-type event \
   --action-type send_notification \
   --instruction "Task {{agent_task.id}} failed with reason {{agent_task.failureReason}}." \
   --event-filter-file path/to/filter.json
 
 # 3. Filter via stdin
-cat << 'EOF' | mop job create --name "Urgent Review" --trigger-type event --action-type assign_agent --action-config '{"agentId":"<uuid>"}' --event-filter-stdin
+cat << 'EOF' | mop job create --name "Urgent Review" --action-type assign_agent --action-config '{"agentId":"<uuid>"}' --event-filter-stdin
 [
   {
     "event": "ticket",

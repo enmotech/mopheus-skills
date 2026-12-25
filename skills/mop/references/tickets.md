@@ -39,7 +39,7 @@ Use native `--*-file` or `--*-stdin` flags for multi-line descriptions and comme
 Key rules:
 - **Owner vs Assignee**: `--owner-id` accepts only human workspace members; agents and teams are rejected. Assigning a ticket to an agent or team may enqueue an execution task.
 - **Timeout Idempotency**: If `ticket comment add` times out or disconnects, inspect `mop ticket comment list "$ticket_id" --recent 10 --output json --compact` (or `--since "$rfc3339_ts"`) and check author, body, and timestamp before retrying.
-- **Interactive Decision Widgets**: Before embedding a ` ```widget ` block via `--content-stdin` or `--description-stdin`, verify `mop feature check widget` and follow [`ticket_widgets.md`](ticket_widgets.md).
+- **Interactive Decision Widgets**: Before adding a comment with `--widgets`, verify `mop feature check widget` and follow [the widget reference](ticket_widgets.md).
 - **Status/Priority Enums & Runs**: See [`enums.md`](enums.md) for integer mappings (`priority` starts at `-1=low`) and [`agents.md#locating-execution-runs`](agents.md#locating-execution-runs) for task diagnostics.
 
 ## Projects & Repositories
@@ -74,7 +74,7 @@ For repository checkouts, worktrees, and GitHub/GitLab issue or PR syncing, veri
 
 <!-- cli-ref:begin:comments -->
 - `mop ticket comment list <id> [--recent N | --thread <comment-id> --tail N] --output json` — List comments. Returns `{ comments, nextBefore: { before, beforeId }, hasMore }` (`comments` is `[]` when empty); page older items with `--before` and `--before-id`.
-- `mop ticket comment add <id> [--parent <comment-id>] [--attachment <path>...] --content-stdin` — Post a comment (repeat `--attachment` for files). Run `mop ticket comment add --help` for full options.
+- `mop ticket comment add <id> [--parent <comment-id>] [--attachment <path>...] --content-stdin` — Post Markdown (repeat `--attachment` for files). Use `--widgets '<JSON array>'` when Widget is enabled.
 - `mop ticket comment retract <comment-id>` — Retract own comments from historical tasks; originals remain for audit, hidden from Agent context.
 <!-- cli-ref:end:comments -->
 
@@ -96,6 +96,7 @@ For repository checkouts, worktrees, and GitHub/GitLab issue or PR syncing, veri
 - `mop repo list --output json` — List registered repos in this workspace (`{ repos, page, perPage, total, totalPages, hasMore }`).
 - `mop repo checkout <url> [--ref <branch|tag|commit>] [--branch <name>] [--force] --output json` — Create or refresh a task-local worktree from a registered repo. Use this instead of hard-coded local paths or `git worktree add`. Existing worktrees with local changes or unpushed commits are protected; use `--force` only to discard them. `--branch` overrides the auto-generated branch name. JSON output includes `path` and `branchName`.
 - `mop repo add <url> [url...] [--project-id <uuid> ...] [--workspace-visible] [--token <read-only-pat>] --output json` — Register git repositories with project relations and optional workspace-wide visibility.
+- `mop repo add <ssh-url> --generate-ssh-key --output json` — Ask the Server to create a repository deploy key. Add the returned `sshPublicKey` to the Git repository. The CLI does not read local SSH identity files.
 - `mop repo remove <url> [url...] [--output json]` — Remove registered repositories. JSON stdout lists completed removals as objects with a `url` field.
 - `mop repo pr list --repo <url> --output json` / `pr sync --repo <url> --number <n> [--state open|closed] [--ticket <id>]` — List or sync pull requests.
 - `mop repo issue list --repo <url> --output json` / `issue sync --repo <url> --number <n> [--state open|closed] [--ticket <id>]` — List or sync issues.

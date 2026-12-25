@@ -28,8 +28,10 @@
 
 <!-- cli-ref:begin:workspace_members -->
 - `mop workspace member list [--include-departed] --output json` — List workspace members (active by default; pass `--include-departed` to include former members).
+- `mop workspace member access get <member-id> --output json` / `mop workspace member role list <member-id> --output json` — Inspect member roles and grants using `workspace_member.id` (`id` field, not `userId`); `role list/get/scopes` lists workspace RBAC definitions (all role/grant writes are host-only; forbidden in agent tasks).
 - `mop workspace member handover-summary <user-id> --output json` — Inspect transferable resources, 1v1 direct chats, and risk alerts for an active or departed workspace member.
 - `mop workspace member handover <from-user-id> [--to <to-user-id>] [--scope <name>...] [--yes] --output json` — Atomically hand over a member's resources across scopes (omit `--to` only when `--scope` is strictly `direct_chat`; run `--help` for full filter flags).
+- `mop user avatar --file <path> [--output json]` — Upload an avatar image (JPEG, PNG, WebP, up to 5 MB) for the current user (supported in human sessions and human-origin agent tasks).
 <!-- cli-ref:end:workspace_members -->
 
 <!-- cli-ref:begin:workspace_transfer -->
@@ -45,8 +47,8 @@
 - `mop runtime update [<id>...] [--filter-tag KEY=VALUE] [--visibility <workspace|private>] [--enabled[=true|=false]] [--tag KEY=VALUE | --clear-tags]` — Update runtime visibility, activation state, or controlled custom tags (`--filter-tag` selects targets; `--tag` replaces `customTags`; workspace runtime tags require workspace Admin).
 - `mop tag list --resource-type runtime --output json` / `mop tag get <id-or-key> --resource-type runtime --output json` — Inspect workspace controlled key-value tag definitions (writes via `mop tag create|update|delete` require a human workspace Owner/Admin; non-interactive `mop tag delete <id-or-key> --resource-type runtime --yes --output json` requires `--yes` or exits non-zero with `CONFIRMATION_REQUIRED`).
 - `mop runtime access get <runtime-id> --output json` — Inspect runtime visibility, owner, and member/role access grants.
-- `mop runtime access grant <runtime-id> --type <member|role> --grantee-id <uuid>` — Grant a member or role access to a private runtime.
-- `mop runtime access revoke <runtime-id> <grant-id>` — Revoke a runtime access grant.
+- `mop runtime access grant <runtime-id> --type <member|role> --grantee-id <uuid>` — Grant a member (`userId`) or custom role access to a private runtime *(host-only; forbidden in agent tasks)*.
+- `mop runtime access revoke <runtime-id> <grant-id>` — Revoke a runtime access grant *(host-only; forbidden in agent tasks)*.
 - `mop diag snapshot --output json` — Inspect your own sanitized task diagnostic summary, sandbox/cgroup status, and local daemon health over the control socket (do not read `~/.mopheus/`).
 - `mop diag logs [--lines <N>] [--since <duration>] [--level <debug|info|warn|error>] --output json` — Read sanitized `daemon.log` lines strictly scoped to your current agent task (`--source systemd` and `mop diag bundle` are host-only and forbidden in tasks).
 <!-- cli-ref:end:runtimes -->
@@ -177,7 +179,7 @@ mop usage agent-task --from 2026-12-01 --to 2026-12-08 --output json |
 
 <!-- cli-ref:begin:assets -->
 - `mop asset list [--concept <name>] [--env <env>] [--status <status>] --output json` — List IT assets (`{ assets, page, perPage, total, totalPages, hasMore }`).
-- `mop asset access [asset-id] [--query <asset-name>] [--operation-kind <N>] [--source <N>] [--page <N>] [--per-page <N>] --output json` lists asset usage under a workspace member session. Direct member CLI reports are unverified. A task appears once per asset.
+- `mop asset access history [asset-id] [--query <asset-name>] [--operation-kind <N>] [--source <N>] [--since <RFC3339>] [--before <RFC3339>] [--page <N>] [--per-page <N>] --output json` lists asset usage within the viewer's permissions. A task with an authenticated human origin uses that member's permissions. Direct member CLI reports are unverified.
 - `mop asset inspect <id> --output json` — View asset details, attributes, and labels.
 - `mop asset resolve <name-or-alias> --output json` — Resolve an asset by ID, exact name, or alias. Use an identifier without `/`. Use `:` as the separator in namespaced IDs.
 - `mop asset topology <id> [--depth <N>] [--direction downstream|upstream|both] --output json` — Explore asset dependency graph.
@@ -189,6 +191,11 @@ mop usage agent-task --from 2026-12-01 --to 2026-12-08 --output json |
 - `mop asset credential list <asset-id> --output json` — List configured SSH account metadata including credential UUIDs (never prints decrypted secrets).
 - `mop asset credential delete <credential-id>` — Preview the credential and its direct jump dependents for permanent deletion; after approval, repeat with `--yes` and every `--expected-dependent-id` printed in the preview.
 - `mop asset credential import -f <file>` / `inventory` — Import multiple SSH accounts or inspect legacy SSH URI metadata without exposing passwords.
+- `mop asset access status --output json` — Read workspace asset authorization settings.
+- `mop asset access enable|disable --yes --output json` — Change authorization enforcement for the whole workspace. Host-only.
+- `mop asset access get <asset-id> [--credential-id <uuid>] --output json` — Get direct grants and, with a credential UUID, recipients covered by an Application cascade.
+- `mop asset access grant <asset-id> --type member|role --grantee-id <uuid> [--include-application-assets] [--credential-use none|all|selected] [--credential-id <uuid> ...] [--append-credential-use] --output json` — Create or update a direct grant. Use a user UUID for a member or a custom role UUID for a role. Omit the credential mode to preserve existing credential use. Append requires selected scope and one credential ID. With `--credential-use all`, an Application always includes its connected assets.
+- `mop asset access revoke <asset-id> <grant-id> --yes --output json` — Remove a direct grant and its associated credential use. The initiating member needs `assets:grant`. With `self_only`, manage only assets owned by that member. With `workspace_visible`, manage all assets and application cascades. Only a direct workspace manager can toggle enforcement. Agent tasks use the initiating member’s grant scope.
 <!-- cli-ref:end:assets -->
 
 <!-- cli-ref:begin:ssh -->
@@ -200,6 +207,7 @@ mop usage agent-task --from 2026-12-01 --to 2026-12-08 --output json |
 - `mop ssh policy group add --name <name> --source <file>` — Import a rule group.
 - `mop ssh exec <host-or-asset> [--user <user>] [--dry-run] [--script <local-file> | --script-stdin] [--stdin] [--remote-path <abs-dir>] [-- <cmd...>]` — Execute remote command or script (in Agent Tasks, `--stdin` / `--script-stdin` capped at 4 MiB; script files uploaded to `/tmp` by default, executed, then removed).
 - `mop ssh upload <host-or-asset> <local-path> <remote-path> [--user <user>]` — Upload a file to an asset via SFTP.
+- SSH exec and upload support standalone `ssh://user@host:22?key=name` accounts. Terminals check the signed-in member’s personal configuration first, then local `~/.ssh`. Agent Tasks check the task’s personal configuration first, then the Daemon OS user’s `~/.ssh`.
 - In Agent Tasks, `mop ssh exec --strict-host-key-checking=no` may continue with public-key authentication when the final target's SSH host key changed. Report the warning. Password accounts and changed jump host keys still stop execution. Use only when the user requests it; overrides `MOPHEUS_SSH_STRICT_HOST_KEY_CHECKING`.
 - SSH exec, upload, and database tools run over SSH accept `--ssh-startup-timeout`, `--ssh-keepalive-interval`, and `--ssh-keepalive-count-max` (startup timeout starts after SSH authentication).
 <!-- cli-ref:end:ssh -->
@@ -213,7 +221,7 @@ mop usage agent-task --from 2026-12-01 --to 2026-12-08 --output json |
 - Both tools use the configured database route. If supplied, `--execute-on` and `--ssh-user` must match that route. Both accept Database and DatabaseInstance targets, preserve configured Database entries, and use instance endpoints with own-or-parent credentials. See the asset skill reference for resolution rules.
 - SwissQL: run `mop tool swissql exec <asset-id> 'SELECT 1'` or pass `--file <path>`. Pass the resolved `Database` or `DatabaseInstance` asset ID directly. A `Database` with its own credentials/bindings uses them directly; when it has none, Mopheus Server automatically routes to its sole `contains` child `DatabaseInstance` (recording that instance ID in audit) or returns candidate `DatabaseInstance` IDs when multiple exist so you can select one explicitly. The CLI checks access and resolves the connection through Mopheus Server, then routes SQL execution through the authenticated local Daemon proxy to SwissQL Core. The Daemon records asset-bound execution attempts. Omit `--server` in agent tasks. If the profile is missing, the local Daemon creates it from a saved password account when authorized. Managed profiles keep their ID when updated. Use `--profile-id` to select a binding when the asset has more than one.
 - SwissQL backend settings are scoped to the active Mopheus profile. Run `mop tool swissql config show` to inspect the endpoint. Use `--loglevel debug` or `--logfile` for diagnostics. Operators set it with `mop tool swissql config set --server <url>`.
-- Manage SwissQL-backed credentials in Mopheus Assets. The `connections` command group provides `get`, `list`, `test`, and `test-draft` via the local Daemon proxy. Configuration write commands (`drivers add/upload/reload`, `rules add/remove/enable/disable/reload`, `setup`, `config set`) are restricted to human operators.
+- Manage SwissQL-backed credentials in Mopheus Assets. Run `connections list` or `connections get <asset-id>` to discover database credentials from Mopheus Assets. Use `connections test <asset-id>` to check a saved credential through the local Daemon, including password accounts that have yet to create a Core profile. Configuration write commands (`drivers add/upload/reload`, `rules add/remove/enable/disable/reload`, `setup`, `config set`) are restricted to human operators.
 <!-- cli-ref:end:tools -->
 
 ### Revisions & Browser

@@ -13,7 +13,7 @@ A **Job** defines the automation action, **Triggers** define when it fires, and 
 
 ## Configuring & Triggering Automation
 
-- **Creating Jobs**: Check `mop job create --help` to confirm `--action-type` (`create_ticket`, `assign_agent`, `send_notification`), `--action-config`, `--trigger-type` (`schedule`, `event`, `webhook`), `--project-id`, and `--instruction`.
+- **Creating Jobs**: Check `mop job create --help` to confirm `--action-type` (`create_ticket`, `assign_agent`, `send_notification`), `--action-config`, optional initial triggers (`--cron` for schedule, `--event-filter*` for event), `--project-id`, and `--instruction`. A single job can hold zero, one, or multiple triggers of any mix (`schedule`, `webhook`, `event`) via `mop job trigger-add`.
 - **Schedule Triggers**: Confirm timezone (IANA format, e.g. `Asia/Shanghai`) and optional `--start-at` / `--expires-at` windows. `standard` uses 5-field cron; `quartz` uses 7-field cron with different weekday numbering (`1=SUN`..`7=SAT`).
 - **Event Triggers**: Inspect supported events and fields before writing filters, and pass JSON via `--event-filter-file` or `--event-filter-stdin`:
   ```bash
@@ -30,13 +30,15 @@ mop job trigger-add "$job_id" --kind schedule \
   --cron '0 9 * * 1-5' --timezone Asia/Shanghai
 ```
 
-See [`enums.md`](enums.md) for job trigger type and job run status integers (`0=running, 1=completed, 2=failed, 3=skipped`) and [`json_conventions.md`](json_conventions.md) for pagination envelopes.
+See [`enums.md`](enums.md) for trigger kinds (`job.triggerKinds` / `job_trigger.kind`) and job run status integers (`0=running, 1=completed, 2=failed, 3=skipped`) and [`json_conventions.md`](json_conventions.md) for pagination envelopes.
 
 ## Shared CLI Reference
 
 <!-- cli-ref:begin:jobs -->
-- `mop job list --output json` — List jobs (scheduled/event/webhook agent automations; see `enums.md` for `triggerType` `0=schedule, 1=event, 2=webhook`).
-- `mop job get <id> --output json` — Get job details including triggers (`job_trigger.kind` uses strings `schedule`, `webhook`, `event`).
+- `mop job list --output json` — List jobs (multi-trigger agent automations; read `triggerKinds`: array of `"schedule"`, `"webhook"`, `"event"` — empty `[]` when no triggers are attached).
+- `mop job get <id> --output json` — Get job details including `triggerKinds` and full token-scrubbed `triggers` (`job_trigger.kind` uses strings `"schedule"`, `"webhook"`, `"event"`).
+- `mop job create --name <name> --action-type <create_ticket|assign_agent|send_notification>` — Create a job (optionally attach initial `--cron` schedule and/or `--event-filter*` event trigger, or add triggers later with `mop job trigger-add <job-id> --kind <schedule|webhook|event>`).
 - `mop job runs <id> --output json` — List job run history (`{ runs, page, perPage, total, totalPages, hasMore }`; `status`: `0=running, 1=completed, 2=failed, 3=skipped`).
+- `mop job run-get <run-id> --output json` — Get one run in the current workspace, including its `triggerPayload` and linked agent task when present.
 - `mop job transfer-owner --ids <id1,id2> --to <user-id> --output json` — Transfer ownership of selected jobs to a workspace member.
 <!-- cli-ref:end:jobs -->

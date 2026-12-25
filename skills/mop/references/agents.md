@@ -41,6 +41,7 @@ Notes:
 - `mop agent list --output json` — List agents in the workspace.
 - `mop agent transfer-owner --ids <id1,id2> --to <user-id> --output json` — Transfer ownership of selected agents to a workspace member.
 - `mop agent set-runtime --ids <id1,id2> --runtime-id <runtime-id> --output json` — Bind selected agents to a target runtime.
+- `mop agent role list <agent-id> --output json` / `mop agent access get <agent-id> --output json` — Inspect agent RBAC roles and private visibility grants (`role add|remove|set` and `access grant|revoke` are host-only; forbidden in agent tasks).
 - `mop agent update <id> --runtime-tag KEY=VALUE --fallback-on-failure=true|false --output json` — Configure declarative fallback tag selectors and zero-side-effect provider failure failover (returns `fallbackOnFailure` in JSON).
 - When binding a managed model on `mop agent create` or `update`, use `--thinking-level <level>` for a specific level or `--thinking-level model-default` for the model's configured default. Omit the flag when setting the binding to let the CLI decide.
 - `mop agent-task list --agent-id <agent-id> --output json` — List tasks for an agent (`{ tasks, page, perPage, total, totalPages, hasMore }`; see `enums.md` for non-contiguous `status` `1..60`).

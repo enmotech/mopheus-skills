@@ -1,33 +1,43 @@
-# Interactive Decision Widgets (Ticket Widgets)
+# Interactive decision widgets
 
-Reference specification for embedding interactive decision widgets in Mopheus ticket comments and descriptions.
+Use the `--widgets` flag on `mop ticket comment add` to post interactive decisions. The workspace must have the `widget` feature enabled. Check it with `mop feature check widget`. Use plain Markdown choices if the feature is off.
 
-## 1. Overview & Capability Gating
+## Post a comment with widgets
 
-When an agent or user needs the team to make choices, pick parameters, or confirm high-risk operations, they can embed an interactive widget block (` ```widget ... ``` `) directly in Markdown content. The Mopheus Web UI renders this block into a native, clickable interactive card.
+Pass every widget configuration in one JSON array. Supply a non-empty Markdown body separately.
 
-> [!IMPORTANT]
-> **Feature Gate Requirement**:
-> Interactive decision widgets are gated by the `widget` workspace feature flag.
-> Before emitting a ` ```widget ` block, agents **MUST** probe whether the workspace has the feature enabled (e.g. via `mop feature check widget` or inspecting `mop feature list -o json`).
-> If the `widget` feature is disabled or unavailable, the agent **MUST** degrade gracefully to standard Markdown text bullet lists.
+```bash
+mop ticket comment add "$ticket_id" --widgets '[
+  {"v":"1","id":"w_deploy_strategy","type":"single-select","label":"选择发布策略","props":{"options":[{"value":"canary","label":"金丝雀发布 (10%)"},{"value":"blue_green","label":"蓝绿部署 (全量切流)"}]}},
+  {"v":"1","id":"w_confirm_release","type":"confirm-action","label":"确认发布","props":{"actions":[{"intent":"positive","label":"确认"},{"intent":"negative","label":"取消"}]}}
+]' --content-stdin <<'EOF'
+请选定发布策略，然后确认是否继续。
+EOF
+```
 
----
+On Windows, pass the Markdown body via `--content-file <path>`. On `INVALID_WIDGET_SPEC`, fix the reported array item and field before retrying.
 
-## 2. Schema Specifications (v: "1")
+The comment JSON returns the configurations in `widgets`, alongside the Markdown `content`. New comments without widgets return `"widgets": []`. Legacy comments omit the field. The `--widgets` flag is available on `ticket comment add`. Comment edits preserve the stored widget configurations.
 
-Every widget JSON block must be enclosed in a ` ```widget ` code fence and contain:
-- `v`: Schema version string (currently `"1"`).
-- `id`: A unique string identifier for the widget within the ticket (e.g. `"w_plan_choice"`).
-- `type`: One of `"single-select"`, `"multi-select"`, or `"confirm-action"`.
-- `label`: Card title or prompt displayed in the UI.
-- `props`: Object containing type-specific parameters.
+If `mop ticket comment add --help` lacks `--widgets`, submit each widget JSON object as a Markdown code fence with language `widget` and omit the flag. The server stores the extracted widgets alongside the remaining body.
 
-### 2.1 Single Select Widget (`single-select`)
-Used for mutually exclusive decisions (e.g., choosing an execution plan, rollback version, or deployment method).
+## Widget configurations
 
-````markdown
-```widget
+Each object contains the following fields.
+
+- `v` is the schema version string `"1"`.
+- `id` is a unique identifier within the ticket.
+- `type` is `"single-select"`, `"multi-select"`, or `"confirm-action"`.
+- `label` is the question or title shown on the card.
+- `props` contains the type-specific fields.
+
+The Web UI adds a custom instruction input to all three widget types. Define the business choices and approval actions and leave custom feedback to the built-in input.
+
+### Single select (`single-select`)
+
+Use single select for mutually exclusive decisions such as choosing an execution plan.
+
+```json
 {
   "v": "1",
   "id": "w_plan_choice",
@@ -52,23 +62,21 @@ Used for mutually exclusive decisions (e.g., choosing an execution plan, rollbac
   }
 }
 ```
-````
 
-**Props**:
-- `options` (array, required): List of option objects:
-  - `value` (string, required): Unique value submitted when selected.
-  - `label` (string, required): Human-readable display text.
-  - `description` (string, optional): Supplementary detail.
-  - `intent` (string, optional): `"positive"` (green accent), `"danger"` (red/warning accent), or neutral.
-- `default` (string, optional): Pre-selected option value.
+Use the following properties.
 
----
+- `options` is a required array of option objects.
+  - `value` is a required string that identifies the selected option.
+  - `label` is the required display text.
+  - `description` is optional text shown with the option.
+  - `intent` is optional. Use `"positive"`, `"danger"`, or `"neutral"`.
+- `default` is an optional string with the default option value.
 
-### 2.2 Multi Select Widget (`multi-select`)
-Used for choosing one or more items from a set (e.g., selecting target services, test suites, or notification channels).
+### Multi select (`multi-select`)
 
-````markdown
-```widget
+Use multi select to choose one or more targets.
+
+```json
 {
   "v": "1",
   "id": "w_services_choice",
@@ -85,21 +93,19 @@ Used for choosing one or more items from a set (e.g., selecting target services,
   }
 }
 ```
-````
 
-**Props**:
-- `options` (array, required): List of options with `value`, `label`, and optional `description`.
-- `minSelected` (number, optional): Minimum number of selections required before submitting.
-- `maxSelected` (number, optional): Maximum number of allowed selections.
-- `default` (array of strings, optional): Array of pre-selected values.
+Use the following properties.
 
----
+- `options` is a required array with the same option fields as single select.
+- `minSelected` is an optional integer for the minimum number of selections.
+- `maxSelected` is an optional integer for the maximum number of selections.
+- `default` is an optional string array of default option values.
 
-### 2.3 Confirm Action Widget (`confirm-action`)
-Used for critical approvals, production releases, destructive operations, or branching actions with optional feedback input.
+### Confirm action (`confirm-action`)
 
-````markdown
-```widget
+Use confirm action to request approval.
+
+```json
 {
   "v": "1",
   "id": "w_confirm_deploy",
@@ -109,86 +115,19 @@ Used for critical approvals, production releases, destructive operations, or bra
     "description": "变更将执行生产 DDL 结构调整，请确认维护窗口放行。",
     "actions": [
       { "intent": "positive", "label": "确认执行" },
-      { "intent": "negative", "label": "终止操作" },
-      { "intent": "feedback", "label": "提出修改意见", "placeholder": "请说明需要调整的参数..." }
+      { "intent": "negative", "label": "终止操作" }
     ]
   }
 }
 ```
-````
 
-**Props**:
-- `description` (string, optional): Clarifying context or consequence warning displayed above action buttons.
-- `actions` (array, required): Action button definitions:
-  - `intent`: `"positive"` (primary/confirm button), `"negative"` (rejection/abort button), or `"feedback"` (opens inline feedback input).
-  - `label`: Button display text.
-  - `placeholder` (string, optional): Input placeholder when `intent` is `"feedback"`.
+Use the following properties.
 
----
+- `description` is optional text shown above the action buttons.
+- `actions` is an array of action buttons.
+  - `intent` is `"positive"` for approval or `"negative"` for rejection.
+  - `label` is the button text.
 
-## 3. CLI Command Usage
+## Read decision receipts
 
-### 3.1 Adding a Comment with Widget (`mop ticket comment add`)
-Always use heredoc with `--content-stdin` (ensuring `--content-stdin` is the final flag before `<<'EOF'`):
-
-```bash
-mop ticket comment add <ticket-id> --content-stdin <<'EOF'
-已完成方案设计，请确认后续执行策略：
-
-```widget
-{
-  "v": "1",
-  "id": "w_deploy_strategy",
-  "type": "single-select",
-  "label": "选择发布策略",
-  "props": {
-    "options": [
-      { "value": "canary", "label": "金丝雀发布 (10%)", "intent": "positive" },
-      { "value": "blue_green", "label": "蓝绿部署 (全量切流)" }
-    ],
-    "default": "canary"
-  }
-}
-```
-EOF
-```
-
-### 3.2 Embedding in Ticket Creation (`mop ticket create`)
-When a newly filed ticket requires upfront choices before work starts:
-
-```bash
-mop ticket create --title "生产发布申请" --priority high --description-stdin <<'EOF'
-## 变更申请
-
-请选择维护窗口以启动自动化执行流程：
-
-```widget
-{
-  "v": "1",
-  "id": "w_maintenance_window",
-  "type": "single-select",
-  "label": "选择维护窗口",
-  "props": {
-    "options": [
-      { "value": "tonight", "label": "今晚 02:00-04:00 (推荐)", "intent": "positive" },
-      { "value": "weekend", "label": "周六凌晨 02:00-04:00" }
-    ],
-    "default": "tonight"
-  }
-}
-```
-EOF
-```
-
----
-
-## 4. Perceiving User Decisions (Receipts)
-
-1. **State Transition**: When a user clicks an action or submits their selection in the Web UI, the widget card freezes into an immutable completed state recording the submitter identity and timestamp.
-2. **Receipt Comment**: Mopheus automatically posts a structured receipt comment to the ticket's timeline containing the user's decision (`action`, `selected`, and optional feedback note).
-3. **Agent Inspection**:
-   Before proceeding with downstream actions, query the ticket comments:
-   ```bash
-   mop ticket comment list <ticket-id> -o json
-   ```
-   Inspect the latest receipt comments in the timeline to parse the user's selected value and proceed accordingly.
+Mopheus locks widgets when members submit their decisions and posts a receipt comment. Run `mop ticket comment list "$ticket_id" --output json` to find the receipt. Match the JSON event by `widgetId` and use its `value` and any `intent` to determine the decision.

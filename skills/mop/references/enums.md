@@ -97,15 +97,19 @@ Matches Ticket Priority: `-1=low`, `0=normal`, `1=high`, `2=urgent`.
 
 ## 4. Jobs & Triggers
 
-### Job Trigger Type (`job.triggerType` / `triggerTypeName`)
+### Trigger Kinds (`job.triggerKinds` & `job_trigger.kind`)
+
+A single job can hold zero, one, or multiple triggers of any mix. Prefer `job.triggerKinds` (deduplicated string array in canonical order `["schedule", "webhook", "event"]`) and individual trigger records (`job_trigger.kind`) which use string values: `"schedule"`, `"webhook"`, `"event"`.
+
+### Job Trigger Type (`job.triggerType` / `triggerTypeName`) — Deprecated REST Field
+
+Kept only for legacy REST API backward compatibility (omitted from CLI JSON output); read `job.triggerKinds` or `triggers[].kind` instead.
 
 | Integer | Key | Description |
 | :---: | :--- | :--- |
 | `0` | `schedule` | Time-based cron schedule |
 | `1` | `event` | Real-time internal workspace domain event (`ticket`, `comment`, `agent_task`, `runtime`) |
 | `2` | `webhook` | Inbound webhook endpoint with token authentication |
-
-Individual trigger records (`job_trigger.kind`) use string values: `"schedule"`, `"webhook"`, `"event"`.
 
 ### Cron Dialect (`job_trigger.cronDialect`)
 
